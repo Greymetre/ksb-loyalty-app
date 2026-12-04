@@ -24,7 +24,8 @@ const emptyKyc: KycDetails = {
   ifscCode: "",
   accountHolderName: "",
   documents: [],
-  shopImageUrl: ""
+  shopImageUrl: "",
+  isInfluencer: false
 };
 
 // The dealer login reuses this screen for a retailer assigned to it: pass the
@@ -83,9 +84,9 @@ export default function KycScreen({
     try {
       const updated = await kycApi.updateShopImage(file, retailerId);
       setKyc((current) => ({ ...current, shopImageUrl: updated.shopImageUrl }));
-      showToast("Shop image updated", "success");
+      showToast(kyc.isInfluencer ? "Workplace image updated" : "Shop image updated", "success");
     } catch {
-      showToast("Unable to update shop image", "error");
+      showToast(kyc.isInfluencer ? "Unable to update workplace image" : "Unable to update shop image", "error");
     } finally {
       setSavingShopImage(false);
     }
@@ -110,7 +111,7 @@ export default function KycScreen({
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert("Camera permission needed", key === "shop" ? "Please allow camera access to capture the shop image." : "Please allow camera access to capture this KYC document.");
+        Alert.alert("Camera permission needed", key === "shop" ? `Please allow camera access to capture the ${kyc.isInfluencer ? "workplace" : "shop"} image.` : "Please allow camera access to capture this KYC document.");
         return;
       }
       const result = await ImagePicker.launchCameraAsync({
@@ -205,7 +206,7 @@ export default function KycScreen({
           <Text style={screenStyles.headerTitle}>KYC DETAILS</Text>
           <Text numberOfLines={1} style={screenStyles.headerBig}>{retailerName || "Verify documents"}</Text>
           <Text style={screenStyles.headerSub}>{retailerName
-            ? "Update this retailer's details and attachments for GST, PAN, Aadhaar and bank proof"
+            ? `Update this ${kyc.isInfluencer ? "influencer" : "retailer"}'s details and attachments for GST, PAN, Aadhaar and bank proof`
             : "Update details and attachments for GST, PAN, Aadhaar and bank proof"}</Text>
         </View>
 
@@ -228,6 +229,7 @@ export default function KycScreen({
           </View>
 
           <ShopImageCard
+            influencer={kyc.isInfluencer}
             url={kyc.shopImageUrl}
             busy={savingShopImage || pickingKey === "shop"}
             saving={savingShopImage}
@@ -382,6 +384,7 @@ function pickerErrorMessage(error: unknown, source: "camera" | "gallery") {
 }
 
 function ShopImageCard({
+  influencer,
   url,
   busy,
   saving,
@@ -389,6 +392,7 @@ function ShopImageCard({
   onCamera,
   onGallery
 }: {
+  influencer: boolean;
   url: string;
   busy: boolean;
   saving: boolean;
@@ -398,7 +402,7 @@ function ShopImageCard({
 }) {
   const openImage = () => {
     if (!url) {
-      showToast("No shop image added yet", "info");
+      showToast(influencer ? "No workplace image added yet" : "No shop image added yet", "info");
       return;
     }
     onPreview(url);
@@ -415,10 +419,10 @@ function ShopImageCard({
           )}
         </Pressable>
         <View style={screenStyles.attachmentCopy}>
-          <Text style={screenStyles.attachmentTitle}>Shop Image</Text>
+          <Text style={screenStyles.attachmentTitle}>{influencer ? "Workplace Image" : "Shop Image"}</Text>
           <Text style={screenStyles.actionMeta}>{url
             ? "Replace it any time. It is saved straight away and needs no approval."
-            : "Add a photo of the shop. It is saved straight away and needs no approval."}</Text>
+            : `Add a photo of the ${influencer ? "workplace" : "shop"}. It is saved straight away and needs no approval.`}</Text>
         </View>
       </View>
       <View style={screenStyles.attachmentActions}>

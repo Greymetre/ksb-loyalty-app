@@ -1,5 +1,6 @@
 import { KycStage, KycStageSummary, isKycStage, kycStageInfo, readKycSummary } from "./kycStages";
 import { apiClient } from "./apiClient";
+import type { LoyaltyAudience } from "../components/common/AudienceTabs";
 
 export type DealerRetailerListItem = {
   id: number;
@@ -39,13 +40,13 @@ const numberOr = (value: unknown) => {
 export type DealerRetailerFilter = "all" | "pending" | KycStage;
 
 export const dealerRetailerApi = {
-  async list(page = 1, search = "", filter: DealerRetailerFilter = "all", activeOnly = false): Promise<DealerRetailerList> {
+  async list(page = 1, search = "", filter: DealerRetailerFilter = "all", activeOnly = false, audience: LoyaltyAudience = "retailer"): Promise<DealerRetailerList> {
     const { data } = await apiClient.get("/dealer/retailers", {
       // The kyc chip does not move the summary counts - those stay on the whole set
       // being viewed. activeOnly narrows that set to retailers who have raised an
       // invoice, which is what the dashboard tiles count.
       params: {
-        page, page_size: 20, search, include_metrics: true,
+        page, page_size: 20, search, include_metrics: true, audience,
         kyc: filter === "all" ? undefined : filter,
         active: activeOnly ? true : undefined,
       },
@@ -58,7 +59,7 @@ export const dealerRetailerApi = {
         return {
           id: numberOr(row?.id),
           code: String(row?.code ?? ""),
-          ownerName: String(row?.owner_name ?? row?.ownerName ?? row?.name ?? "Retailer"),
+          ownerName: String(row?.owner_name ?? row?.ownerName ?? row?.name ?? "Customer"),
           shopName: String(row?.shop_name ?? row?.shopName ?? row?.name ?? ""),
           mobile: String(row?.mobile ?? ""),
           beatName: String(row?.beat_name ?? row?.beatName ?? ""),

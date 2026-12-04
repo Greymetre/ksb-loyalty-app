@@ -6,13 +6,16 @@ import { DealerRetailerFilter, DealerRetailerList, DealerRetailerListItem, deale
 import KycScreen from "../home/KycScreen";
 import { KYC_STAGES, emptyKycSummary, kycStageCount, kycStageInfo } from "../../services/kycStages";
 import { jakarta } from "../../styles/appStyles";
+import AudienceTabs, { LoyaltyAudience, audienceLabel } from "../../components/common/AudienceTabs";
 
 const empty: DealerRetailerList = {
   items: [], total: 0, page: 1, pageSize: 20,
   summary: { totalRetailers: 0, activeRetailers: 0, pendingKycRetailers: 0, kycSummary: emptyKycSummary },
 };
 
-export default function DealerRetailersScreen({ onBack, initialFilter = "all", initialActiveOnly = false }: { onBack: () => void; initialFilter?: DealerRetailerFilter; initialActiveOnly?: boolean }) {
+export default function DealerRetailersScreen({ onBack, initialFilter = "all", initialActiveOnly = false, audience = "retailer", onAudienceChange }: { onBack: () => void; initialFilter?: DealerRetailerFilter; initialActiveOnly?: boolean; audience?: LoyaltyAudience; onAudienceChange?: (audience: LoyaltyAudience) => void }) {
+  const member = audienceLabel(audience);
+  const members = `${member.toLowerCase()}s`;
   const [data, setData] = useState<DealerRetailerList>(empty);
   const [filter, setFilter] = useState<DealerRetailerFilter>(initialFilter);
   // Opened from a dashboard tile the screen shows only retailers with invoices, so the
@@ -33,7 +36,7 @@ export default function DealerRetailersScreen({ onBack, initialFilter = "all", i
     const currentRequest = ++requestId.current;
     refresh ? setRefreshing(true) : setLoading(true);
     try {
-      const result = await dealerRetailerApi.list(1, search, filter, activeOnly);
+      const result = await dealerRetailerApi.list(1, search, filter, activeOnly, audience);
       if (currentRequest === requestId.current) setData(result);
     } catch {
       if (currentRequest === requestId.current) setData(empty);
@@ -50,7 +53,7 @@ export default function DealerRetailersScreen({ onBack, initialFilter = "all", i
     const currentRequest = ++requestId.current;
     setLoadingMore(true);
     try {
-      const next = await dealerRetailerApi.list(data.page + 1, search, filter, activeOnly);
+      const next = await dealerRetailerApi.list(data.page + 1, search, filter, activeOnly, audience);
       if (currentRequest === requestId.current) {
         setData(current => ({ ...next, items: [...current.items, ...next.items] }));
       }
@@ -63,7 +66,7 @@ export default function DealerRetailersScreen({ onBack, initialFilter = "all", i
     listRef.current?.scrollTo({ y: 0, animated: false });
     const timer = setTimeout(() => void load(), 250);
     return () => clearTimeout(timer);
-  }, [search, filter, activeOnly]);
+  }, [search, filter, activeOnly, audience]);
 
   // The server applies the same filter. This only guards against a server build that
   // does not know the stage yet, so a chip never lists a retailer from another stage.
@@ -93,29 +96,30 @@ export default function DealerRetailersScreen({ onBack, initialFilter = "all", i
     <LinearGradient colors={gradients.main} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.back}><Text style={s.backText}>←</Text></Pressable>
-        <Text style={s.title}>My Retailers</Text>
+        <Text style={s.title}>My {member}s</Text>
         <View style={s.headerSpace} />
       </View>
       <View style={s.summaryRow}>
-        <Summary label="TOTAL RETAILERS" value={data.summary.totalRetailers} />
+        <Summary label={`TOTAL ${member.toUpperCase()}S`} value={data.summary.totalRetailers} />
         <Summary label="FULLY APPROVED" value={data.summary.kycSummary.approved} />
       </View>
     </LinearGradient>
 
     <View style={s.body}>
-      <View style={s.searchBox}><Text style={s.searchIcon}>⌕</Text><TextInput value={search} onChangeText={setSearch} placeholder="Search retailer or shop" style={s.search} /></View>
+      {onAudienceChange ? <AudienceTabs value={audience} onChange={onAudienceChange} style={s.audience} /> : null}
+      <View style={s.searchBox}><Text style={s.searchIcon}>⌕</Text><TextInput value={search} onChangeText={setSearch} placeholder={`Search ${member.toLowerCase()}, name or mobile`} style={s.search} /></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipScroll} contentContainerStyle={s.chips}>
         <Chip label="All" count={data.summary.totalRetailers} active={filter === "all"} onPress={() => pickFilter("all")} />
         {KYC_STAGES.map(stage => <Chip key={stage.key} label={stage.label} count={kycStageCount(data.summary.kycSummary, stage.key)} active={filter === stage.key} onPress={() => pickFilter(stage.key)} />)}
       </ScrollView>
-      {activeOnly ? <Text style={s.scopeNote}>Showing retailers who have raised an invoice · tap a filter to see all</Text> : null}
+      {activeOnly ? <Text style={s.scopeNote}>Showing {members} who have raised an invoice · tap a filter to see all</Text> : null}
       <ScrollView ref={listRef} showsVerticalScrollIndicator={false} contentContainerStyle={s.list}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}>
         <View style={s.cards}>
-          {loading ? <View style={s.loading}><ActivityIndicator color={colors.primary} /><Text style={s.loadingText}>Loading retailers</Text></View> : null}
-          {!loading && !visibleItems.length ? <View style={s.empty}><Text style={s.emptyIcon}>🏪</Text><Text style={s.emptyTitle}>No retailers found</Text><Text style={s.emptyText}>{filter === "all" ? "Retailers assigned to you will appear here." : filter === "pending" ? "Every assigned retailer has completed KYC." : `No retailer is at ${kycStageInfo(filter).label}.`}</Text></View> : null}
+          {loading ? <View style={s.loading}><ActivityIndicator color={colors.primary} /><Text style={s.loadingText}>Loading {members}</Text></View> : null}
+          {!loading && !visibleItems.length ? <View style={s.empty}><Text style={s.emptyIcon}>{audience === "influencer" ? "🛠️" : "🏪"}</Text><Text style={s.emptyTitle}>No {members} found</Text><Text style={s.emptyText}>{filter === "all" ? `${member}s assigned to you will appear here.` : filter === "pending" ? `Every assigned ${member.toLowerCase()} has completed KYC.` : `No ${member.toLowerCase()} is at ${kycStageInfo(filter).label}.`}</Text></View> : null}
           {visibleItems.map(item => <RetailerCard key={item.id} item={item} onOpen={() => setSelected(item)} />)}
-          {!loading && data.items.length < data.total ? <Pressable onPress={() => void loadMore()} disabled={loadingMore} style={s.more}>{loadingMore ? <ActivityIndicator color="#fff" /> : <Text style={s.moreText}>Load more retailers</Text>}</Pressable> : null}
+          {!loading && data.items.length < data.total ? <Pressable onPress={() => void loadMore()} disabled={loadingMore} style={s.more}>{loadingMore ? <ActivityIndicator color="#fff" /> : <Text style={s.moreText}>Load more {members}</Text>}</Pressable> : null}
         </View>
       </ScrollView>
     </View>
@@ -154,6 +158,7 @@ function RetailerCard({ item, onOpen }: { item: DealerRetailerListItem; onOpen: 
 }
 
 const s = StyleSheet.create({
+  audience: { marginTop: 18, marginBottom: -6 },
   root: { flex: 1, backgroundColor: colors.background }, hero: { paddingBottom: 20 }, header: { height: 76, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   back: { width: 46, height: 46, borderRadius: 15, borderWidth: 1, borderColor: "rgba(255,255,255,.32)", backgroundColor: "rgba(255,255,255,.1)", alignItems: "center", justifyContent: "center" }, backText: { color: "#fff", fontSize: 30 }, title: { fontFamily: jakarta.extraBold, color: "#fff", fontSize: 20, textTransform: "uppercase", letterSpacing: .8 }, headerSpace: { width: 46 },
   summaryRow: { flexDirection: "row", gap: 12, paddingHorizontal: 20 }, summary: { flex: 1, minHeight: 82, padding: 15, borderRadius: 20, borderWidth: 1, borderColor: "rgba(255,255,255,.28)", backgroundColor: "rgba(255,255,255,.13)" }, summaryLabel: { fontFamily: jakarta.bold, color: "#d6e5f7", fontSize: 9, letterSpacing: .8 }, summaryValue: { fontFamily: jakarta.extraBold, color: "#fff", fontSize: 24, marginTop: 6 },

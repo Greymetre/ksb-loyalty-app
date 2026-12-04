@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Dimensions, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { DealerScheme, dealerSchemeApi } from "@/services/dealerSchemeApi";
+import type { LoyaltyAudience } from "@/components/common/AudienceTabs";
 import { colors, gradients } from "@/constants/colors";
 
 const GAP = 12;
@@ -30,7 +31,7 @@ const gradientFor = (scheme: DealerScheme) =>
 
 const isDarkInk = (scheme: DealerScheme) => scheme.status === "live";
 
-export default function SchemeSlider({ onOpen }: { onOpen?: (schemeId: number) => void }) {
+export default function SchemeSlider({ onOpen, audience = "retailer" }: { onOpen?: (schemeId: number) => void; audience?: LoyaltyAudience }) {
   const [schemes, setSchemes] = useState<DealerScheme[]>([]);
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState(0);
@@ -43,7 +44,7 @@ export default function SchemeSlider({ onOpen }: { onOpen?: (schemeId: number) =
   useEffect(() => {
     mounted.current = true;
     dealerSchemeApi
-      .list()
+      .list(audience)
       .then(rows => {
         if (mounted.current) setSchemes(rows);
       })

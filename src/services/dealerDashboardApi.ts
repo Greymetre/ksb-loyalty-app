@@ -1,4 +1,5 @@
 import { apiClient } from "@/services/apiClient";
+import type { LoyaltyAudience } from "@/components/common/AudienceTabs";
 import { KycStageSummary, readKycSummary } from "@/services/kycStages";
 
 export type DealerRecentInvoice = {
@@ -40,7 +41,7 @@ const normalizeInvoice = (raw: any): DealerRecentInvoice => {
   id: String(raw?.id ?? raw?.invoice_number ?? ""),
   invoiceNumber: String(raw?.invoice_number ?? raw?.invoiceNumber ?? ""),
   displayDate: String(raw?.display_date ?? raw?.displayDate ?? raw?.invoice_date ?? ""),
-  retailerName: String(raw?.retailer_name ?? raw?.retailerName ?? raw?.shop_name ?? raw?.shopName ?? raw?.customer_name ?? raw?.customerName ?? "Retailer"),
+  retailerName: String(raw?.retailer_name ?? raw?.retailerName ?? raw?.shop_name ?? raw?.shopName ?? raw?.customer_name ?? raw?.customerName ?? "Customer"),
   amount: numberOr(raw?.amount),
   status: rejected ? "rejected" : approved ? "approved" : held ? "hold" : inProcess ? "in_process" : "pending",
   statusLabel: rejected ? "Rejected" : approved ? "Approved" : held ? "Hold" : inProcess ? "In Process" : "Pending",
@@ -48,8 +49,8 @@ const normalizeInvoice = (raw: any): DealerRecentInvoice => {
 };
 
 export const dealerDashboardApi = {
-  async get(): Promise<DealerDashboardData> {
-    const { data } = await apiClient.get("/dealer/dashboard");
+  async get(audience: LoyaltyAudience = "retailer"): Promise<DealerDashboardData> {
+    const { data } = await apiClient.get("/dealer/dashboard", { params: { audience } });
     const source = data?.data ?? data ?? {};
     const recent = source.recent_invoices ?? source.recentInvoices ?? [];
     return {

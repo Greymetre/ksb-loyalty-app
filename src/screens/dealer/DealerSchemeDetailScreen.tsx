@@ -104,7 +104,7 @@ export default function DealerSchemeDetailScreen({ schemeId, onBack }: { schemeI
           ) : null}
 
           <View style={s.grid}>
-            <Stat label="SCHEME RETAILERS" value={String(detail.summary.schemeRetailers)} hint="With invoices" />
+            <Stat label={`SCHEME ${(/influencer/i.test(detail.customerType) ? "INFLUENCERS" : "RETAILERS")}`} value={String(detail.summary.schemeRetailers)} hint="With invoices" />
             <Stat label="TOTAL INVOICES" value={String(detail.summary.totalInvoices)} hint={`${detail.summary.approvedInvoices} approved`} />
             <Stat label="INVOICE AMOUNT" value={money(detail.summary.totalInvoiceAmount)} hint={`Approved ${money(detail.summary.approvedInvoiceAmount)}`} />
             <Stat label="PENDING AMOUNT" value={money(detail.summary.expectedInvoiceAmount)} hint={`${detail.summary.pendingInvoices} invoices`} />
@@ -166,7 +166,7 @@ export default function DealerSchemeDetailScreen({ schemeId, onBack }: { schemeI
           ) : null}
 
           <View style={s.section}>
-            <Text style={s.sectionTitle}>Retailer wise ({detail.retailers.length})</Text>
+            <Text style={s.sectionTitle}>{/influencer/i.test(detail.customerType) ? "Influencer" : "Retailer"} wise ({detail.retailers.length})</Text>
             {!detail.retailers.length ? (
               <View style={s.empty}>
                 <Text style={s.emptyIcon}>📭</Text>

@@ -21,17 +21,18 @@ import { DealerRetailerFilter } from "../../services/dealerRetailerApi";
 import DealerInvoiceDetailsSheet from "./DealerInvoiceDetailsSheet";
 import DealerProfileScreen from "./DealerProfileScreen";
 import DocumentsScreen from "../common/DocumentsScreen";
+import AudienceTabs, { LoyaltyAudience, audienceLabel } from "../../components/common/AudienceTabs";
 
-type DealerTab = "Dashboard" | "Invoices" | "New Entry" | "Edit Invoice" | "Scheme Detail" | "Retailers" | "Profile" | "Documents";
+type DealerTab = "Dashboard" | "Invoices" | "New Entry" | "Edit Invoice" | "Scheme Detail" | "Customers" | "Profile" | "Documents";
 type DealerProfile = { name?: string; owner_name?: string; shop_name?: string; customer_type_name?: string; zone?: string; zone_name?: string; custom_fields?: Record<string, unknown> };
 const emptyDashboard: DealerDashboardData = { assignedRetailers: 0, activeRetailers: 0, pendingKycRetailers: 0, kycSummary: emptyKycSummary, totalInvoices: 0, totalInvoiceAmount: 0, approvedInvoiceAmount: 0, expectedInvoiceAmount: 0, totalRewardEarned: 0, totalExpectedReward: 0, recentInvoices: [] };
 const tabs: Array<{ label: DealerTab; icon: string }> = [
   { label: "Dashboard", icon: "🏠" }, { label: "Invoices", icon: "📄" },
-  { label: "New Entry", icon: "+" }, { label: "Retailers", icon: "🏪" }, { label: "Profile", icon: "👤" },
+  { label: "New Entry", icon: "+" }, { label: "Customers", icon: "🏪" }, { label: "Profile", icon: "👤" },
 ];
 const drawerTabs: Array<{ label: DealerTab; title: string; subtitle: string; icon: string }> = [
-  { label: "Invoices", title: "Invoices", subtitle: "View and manage retailer invoices", icon: "📄" },
-  { label: "Retailers", title: "Retailers", subtitle: "View assigned retailers", icon: "🏪" },
+  { label: "Invoices", title: "Invoices", subtitle: "View and manage customer invoices", icon: "📄" },
+  { label: "Customers", title: "Customers", subtitle: "View assigned retailers and influencers", icon: "🏪" },
   { label: "Documents", title: "Documents", subtitle: "View and download documents", icon: "📁" },
   { label: "Profile", title: "Profile", subtitle: "View and update account details", icon: "👤" },
 ];
@@ -64,12 +65,15 @@ export default function DealerHomeScreen({ onLogout }: { onLogout: () => void })
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [retailerFilter, setRetailerFilter] = useState<DealerRetailerFilter>("all");
   const [retailerActiveOnly, setRetailerActiveOnly] = useState(false);
+  // Retailer | Influencer: one choice for the whole dealer app, kept while moving between tabs.
+  const [audience, setAudience] = useState<LoyaltyAudience>("retailer");
+  const member = audienceLabel(audience);
 
   const loadDashboard = async (refresh = false) => {
     refresh ? setRefreshing(true) : setLoading(true);
     try {
       setProfile((await getUser<DealerProfile>()) || {});
-      setDashboard(await dealerDashboardApi.get());
+      setDashboard(await dealerDashboardApi.get(audience));
     } catch { if (!refresh) setDashboard(emptyDashboard); }
     finally { setLoading(false); setRefreshing(false); }
   };
@@ -78,13 +82,14 @@ export default function DealerHomeScreen({ onLogout }: { onLogout: () => void })
   // invoices are never stale.
   useEffect(() => {
     if (selectedTab === "Dashboard") void loadDashboard();
-  }, [selectedTab]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTab, audience]);
 
   const selectTab = (tab: DealerTab) => {
     const isSameTab = tab === selectedTab;
     // Reaching Retailers from the tab bar always means the full list; only the
     // dashboard's Pending KYC tile opens it pre-filtered.
-    if (tab === "Retailers") { setRetailerFilter("all"); setRetailerActiveOnly(false); }
+    if (tab === "Customers") { setRetailerFilter("all"); setRetailerActiveOnly(false); }
     setSelectedTab(tab);
     // Invoice/New Entry screens are locally tabbed and therefore remain
     // mounted on a repeated press. A visit key guarantees their APIs reload.
@@ -106,11 +111,11 @@ export default function DealerHomeScreen({ onLogout }: { onLogout: () => void })
   // at the bottom so nothing it shows ends up behind the taller bar.
   const insets = useSafeAreaInsets();
 
-  if (selectedTab === "Invoices") return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DealerInvoicesScreen key={`invoices-${tabVisit}`} onBack={() => selectTab("Dashboard")} onNew={() => { setEditingInvoice(null); selectTab("New Entry"); }} onEdit={(invoice) => { setEditingInvoice(invoice); selectTab("Edit Invoice"); }} /><DealerTabs selected={selectedTab} onSelect={selectTab} /></View></SafeAreaView>;
-  if (selectedTab === "New Entry") return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DealerNewInvoiceScreen key={`new-entry-${tabVisit}`} onBack={() => selectTab("Dashboard")} onCreated={() => { void loadDashboard(true); selectTab("Invoices"); }} /><DealerTabs selected={selectedTab} onSelect={selectTab} /></View></SafeAreaView>;
+  if (selectedTab === "Invoices") return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DealerInvoicesScreen key={`invoices-${tabVisit}`} audience={audience} onAudienceChange={setAudience} onBack={() => selectTab("Dashboard")} onNew={() => { setEditingInvoice(null); selectTab("New Entry"); }} onEdit={(invoice) => { setEditingInvoice(invoice); selectTab("Edit Invoice"); }} /><DealerTabs selected={selectedTab} onSelect={selectTab} /></View></SafeAreaView>;
+  if (selectedTab === "New Entry") return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DealerNewInvoiceScreen key={`new-entry-${tabVisit}`} audience={audience} onBack={() => selectTab("Dashboard")} onCreated={() => { void loadDashboard(true); selectTab("Invoices"); }} /><DealerTabs selected={selectedTab} onSelect={selectTab} /></View></SafeAreaView>;
   if (selectedTab === "Scheme Detail" && selectedSchemeId) return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DealerSchemeDetailScreen key={`scheme-${selectedSchemeId}-${tabVisit}`} schemeId={selectedSchemeId} onBack={() => { setSelectedSchemeId(null); selectTab("Dashboard"); }} /><DealerTabs selected="Dashboard" onSelect={selectTab} /></View></SafeAreaView>;
   if (selectedTab === "Edit Invoice" && editingInvoice) return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DealerNewInvoiceScreen key={`edit-invoice-${editingInvoice.id}-${tabVisit}`} invoice={editingInvoice} onBack={() => selectTab("Invoices")} onCreated={() => { setEditingInvoice(null); void loadDashboard(true); selectTab("Invoices"); }} /><DealerTabs selected="Invoices" onSelect={selectTab} /></View></SafeAreaView>;
-  if (selectedTab === "Retailers") return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DealerRetailersScreen key={`retailers-${retailerFilter}-${retailerActiveOnly}-${tabVisit}`} initialFilter={retailerFilter} initialActiveOnly={retailerActiveOnly} onBack={() => selectTab("Dashboard")} /><DealerTabs selected={selectedTab} onSelect={selectTab} /></View></SafeAreaView>;
+  if (selectedTab === "Customers") return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DealerRetailersScreen key={`retailers-${retailerFilter}-${retailerActiveOnly}-${tabVisit}`} initialFilter={retailerFilter} initialActiveOnly={retailerActiveOnly} audience={audience} onAudienceChange={setAudience} onBack={() => selectTab("Dashboard")} /><DealerTabs selected={selectedTab} onSelect={selectTab} /></View></SafeAreaView>;
   if (selectedTab === "Documents") return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DocumentsScreen key={`documents-${tabVisit}`} onBack={() => selectTab("Dashboard")} /><DealerTabs selected={selectedTab} onSelect={selectTab} /></View></SafeAreaView>;
   if (selectedTab === "Profile") return <SafeAreaView style={appStyles.homeSafe} edges={["top"]}><View style={[local.screen, { paddingBottom: insets.bottom }]}><DealerProfileScreen key={`profile-${tabVisit}`} onBack={() => selectTab("Dashboard")} onLogout={onLogout} /><DealerTabs selected={selectedTab} onSelect={selectTab} /></View></SafeAreaView>;
 
@@ -132,11 +137,13 @@ export default function DealerHomeScreen({ onLogout }: { onLogout: () => void })
           <Text style={local.partner}>{partner}{zone ? ` · ${zone}` : ""}</Text>
         </View>
 
-        <SchemeSlider onOpen={(schemeId) => { setSelectedSchemeId(schemeId); selectTab("Scheme Detail"); }} />
+        <AudienceTabs value={audience} onChange={setAudience} style={local.audience} />
+
+        <SchemeSlider key={`schemes-${audience}`} audience={audience} onOpen={(schemeId) => { setSelectedSchemeId(schemeId); selectTab("Scheme Detail"); }} />
 
         <LinearGradient colors={gradients.main} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[appStyles.redeemHero, local.hero]}>
           <View style={appStyles.heroRingOuter} /><View style={appStyles.heroRingInner} />
-          <Text style={appStyles.redeemEyebrow}>RETAILER REWARDS SUMMARY</Text>
+          <Text style={appStyles.redeemEyebrow}>{member.toUpperCase()} REWARDS SUMMARY</Text>
           {loading ? <ActivityIndicator color="#fff" size="large" style={local.loader} /> : <View style={local.rewardRow}>
             <Reward label="REWARD EARNED" value={compactMoney(dashboard.totalRewardEarned)} meta={`Approved amount · ${money(dashboard.approvedInvoiceAmount)}`} />
             <View style={local.divider} />
@@ -145,19 +152,19 @@ export default function DealerHomeScreen({ onLogout }: { onLogout: () => void })
         </LinearGradient>
 
         <View style={local.grid}>
-          <Summary icon="🏪" value={`${dashboard.assignedRetailers}`} label="Total retailers" />
-          <Summary icon="✅" value={`${dashboard.activeRetailers}`} label="Active retailers" />
+          <Summary icon="🏪" value={`${dashboard.assignedRetailers}`} label={`Total ${member.toLowerCase()}s`} />
+          <Summary icon="✅" value={`${dashboard.activeRetailers}`} label={`Active ${member.toLowerCase()}s`} />
           <Summary icon="📄" value={`${dashboard.totalInvoices}`} label="Invoices uploaded" wide />
         </View>
 
-        {/* The CRM's four KYC stages, over this dealer's active retailers only. Each opens those same retailers. */}
-        <View style={appStyles.walletSectionHead}><Text style={appStyles.walletSectionTitle}>Active Retailer KYC ({dashboard.kycSummary.total})</Text></View>
+        {/* The CRM's four KYC stages, over this dealer's active members of the tab only. Each opens those same members. */}
+        <View style={appStyles.walletSectionHead}><Text style={appStyles.walletSectionTitle}>Active {member} KYC ({dashboard.kycSummary.total})</Text></View>
         <View style={local.grid}>
-          {KYC_STAGES.map(stage => <Summary key={stage.key} icon={stage.icon} value={`${kycStageCount(dashboard.kycSummary, stage.key)}`} label={stage.label} onPress={() => { setRetailerFilter(stage.key); setRetailerActiveOnly(true); setSelectedTab("Retailers"); setTabVisit(visit => visit + 1); }} />)}
+          {KYC_STAGES.map(stage => <Summary key={stage.key} icon={stage.icon} value={`${kycStageCount(dashboard.kycSummary, stage.key)}`} label={stage.label} onPress={() => { setRetailerFilter(stage.key); setRetailerActiveOnly(true); setSelectedTab("Customers"); setTabVisit(visit => visit + 1); }} />)}
         </View>
 
         <View style={appStyles.walletSectionHead}><Text style={appStyles.walletSectionTitle}>Recent invoice activity</Text><Pressable onPress={() => selectTab("Invoices")}><Text style={local.link}>View all →</Text></Pressable></View>
-        {!loading && !dashboard.recentInvoices.length ? <View style={local.empty}><Text style={local.emptyIcon}>📭</Text><Text style={local.emptyTitle}>No invoice activity yet</Text><Text style={local.emptyText}>Invoices from your assigned retailers will appear here.</Text></View> : null}
+        {!loading && !dashboard.recentInvoices.length ? <View style={local.empty}><Text style={local.emptyIcon}>📭</Text><Text style={local.emptyTitle}>No invoice activity yet</Text><Text style={local.emptyText}>Invoices from your assigned {member.toLowerCase()}s will appear here.</Text></View> : null}
         {dashboard.recentInvoices.map(invoice => {
           const approved = invoice.status === "approved";
           const rejected = invoice.status === "rejected";
@@ -205,7 +212,7 @@ function Summary({ icon, value, label, onPress, wide }: { icon: string; value: s
 function DealerTabs({ selected, onSelect }: { selected: DealerTab; onSelect: (tab: DealerTab) => void }) { const insetStyle = useTabBarInsetStyle(); return <View style={[appStyles.homeTabs, insetStyle]}>{tabs.map(tab => { const active=selected===tab.label; if(tab.label==="New Entry") return <Pressable key={tab.label} onPress={()=>onSelect(tab.label)} style={appStyles.redeemFab}><Text style={[appStyles.redeemFabText,active&&appStyles.redeemFabTextActive]}>{tab.icon}</Text><Text style={active?appStyles.redeemFabLabelActive:appStyles.redeemFabLabel}>{tab.label}</Text></Pressable>; return <Pressable key={tab.label} onPress={()=>onSelect(tab.label)} style={appStyles.homeTabItem}><Text style={appStyles.homeTabIcon}>{tab.icon}</Text><Text style={active?appStyles.homeTabActive:appStyles.homeTabText}>{tab.label}</Text></Pressable>;})}</View>; }
 
 const local = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background }, scroll: { flexGrow: 1, paddingBottom: 124 }, partner: { fontFamily: jakarta.semiBold, color: colors.muted, fontSize: 13, marginTop: 4 },
+  screen: { flex: 1, backgroundColor: colors.background }, audience: { marginBottom: 16 }, scroll: { flexGrow: 1, paddingBottom: 124 }, partner: { fontFamily: jakarta.semiBold, color: colors.muted, fontSize: 13, marginTop: 4 },
   // The invoice-count line and the New Entry button used to sit under the reward
   // row. With those gone the card is sized by its content: the shared redeemHero
   // minHeight is overridden to 0 and the reward row no longer needs a bottom gap.

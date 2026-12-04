@@ -244,6 +244,7 @@ export default function RegisterScreen({ mobile, email, onDone }: RegisterProps)
                   ) : null}
                   {step === 2 ? (
                     <DetailsStep
+                      influencer={/influencer/i.test(selectedCustomerType?.name ?? "")}
                       form={form}
                       setForm={setForm}
                       states={stateOptions}
@@ -361,6 +362,7 @@ function CustomerTypeStep({
 }
 
 function DetailsStep({
+  influencer,
   form,
   setForm,
   states,
@@ -373,6 +375,8 @@ function DetailsStep({
   onStateSelect,
   onLocationSelect
 }: {
+  /** An influencer (mechanic, plumber) works from a workshop or site, not a shop. */
+  influencer: boolean;
   form: RegisterForm;
   setForm: React.Dispatch<React.SetStateAction<RegisterForm>>;
   states: MasterOption[];
@@ -392,14 +396,14 @@ function DetailsStep({
   return (
     <>
       <TitleLine before="Your" accent="details" />
-      <Text style={screenStyles.subtitle}>Fill in your firm and business info</Text>
+      <Text style={screenStyles.subtitle}>{influencer ? "Fill in your personal and work info" : "Fill in your firm and business info"}</Text>
       <FormField label="EMAIL *" value={form.email} editable={false} placeholder="Email" />
       <FormField label="CREATE PASSWORD *" value={form.password} onChangeText={(value) => update("password", value)} placeholder="Minimum 6 characters" secureTextEntry />
       <FormField label="CONFIRM PASSWORD *" value={form.confirmPassword} onChangeText={(value) => update("confirmPassword", value)} placeholder="Enter password again" secureTextEntry />
       <FormField label="FULL NAME *" value={form.fullName} onChangeText={(value) => update("fullName", value)} placeholder="Rakesh Kumar" />
-      <FormField label="FIRM / SHOP NAME *" value={form.firmName} onChangeText={(value) => update("firmName", value)} placeholder="Sharma Distributors" />
+      <FormField label={influencer ? "FIRM / WORKSHOP NAME *" : "FIRM / SHOP NAME *"} value={form.firmName} onChangeText={(value) => update("firmName", value)} placeholder={influencer ? "Sharma Pump Services" : "Sharma Distributors"} />
       <FormField label="GST NUMBER (OPTIONAL)" value={form.gstNumber} onChangeText={(value) => update("gstNumber", value.toUpperCase().slice(0, 15))} placeholder="22AAAAA0000A1Z5" helper="15-character GSTIN" autoCapitalize="characters" />
-      <FormField label="ADDRESS *" value={form.address} onChangeText={(value) => update("address", value)} placeholder="Shop no., street, landmark" />
+      <FormField label="ADDRESS *" value={form.address} onChangeText={(value) => update("address", value)} placeholder={influencer ? "House / workshop no., street, landmark" : "Shop no., street, landmark"} />
       <View style={screenStyles.twoCol}>
         <FormField label="CITY *" value={form.city} onChangeText={onCityChange} placeholder="Delhi" wrapStyle={screenStyles.colField} />
         <FormField label="PINCODE *" value={form.pincode} onChangeText={onPincodeChange} placeholder="110001" keyboardType="number-pad" wrapStyle={screenStyles.colField} />

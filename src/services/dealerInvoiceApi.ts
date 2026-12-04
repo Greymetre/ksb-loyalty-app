@@ -1,6 +1,7 @@
 import { apiClient, apiFileUrl } from "./apiClient";
+import type { LoyaltyAudience } from "../components/common/AudienceTabs";
 
-export type DealerRetailer = { id: number; code: string; name: string; ownerName: string; shopName: string; mobile: string };
+export type DealerRetailer = { id: number; code: string; name: string; ownerName: string; shopName: string; mobile: string; audience: LoyaltyAudience };
 export type DealerScheme = { id: number; name: string; code: string; startDate: string; endDate: string; schemeType: string };
 
 /** A product the dropdown offers for a Quantity Slab scheme. */
@@ -64,7 +65,7 @@ const normalizeItem = (raw: any): DealerInvoiceItem => {
   const normalizedStatus: DealerInvoiceStatus = rejected ? "rejected" : approved ? "approved" : held ? "hold" : inProcess ? "in_process" : "pending";
   return {
   id: String(raw?.id ?? ""), retailerId: n(raw?.retailer_id ?? raw?.retailerId ?? raw?.secondary_customer_id ?? raw?.secondaryCustomerId), schemeId: rawSchemeId === null || rawSchemeId === undefined || rawSchemeId === "" ? null : n(rawSchemeId),
-  retailerName: String(raw?.retailer_name ?? raw?.retailerName ?? "Retailer"), invoiceNumber: String(raw?.invoice_number ?? raw?.invoiceNumber ?? ""),
+  retailerName: String(raw?.retailer_name ?? raw?.retailerName ?? "Customer"), invoiceNumber: String(raw?.invoice_number ?? raw?.invoiceNumber ?? ""),
   ownerName: String(raw?.owner_name ?? raw?.ownerName ?? raw?.customer_name ?? raw?.customerName ?? ""),
   shopName: String(raw?.shop_name ?? raw?.shopName ?? raw?.retailer_name ?? raw?.retailerName ?? ""),
   retailerCode: String(raw?.retailer_code ?? raw?.retailerCode ?? ""), mobile: String(raw?.mobile_number ?? raw?.mobileNumber ?? ""),
@@ -85,10 +86,11 @@ const normalizeItem = (raw: any): DealerInvoiceItem => {
 };
 
 export const dealerInvoiceApi = {
-  async retailers(search = ""): Promise<DealerRetailer[]> {
-    const { data } = await apiClient.get("/dealer/retailers", { params: { page: 1, page_size: 50, search, include_metrics: false } });
+  /** audience null = retailers and influencers together (used to find the customer of an invoice being edited). */
+  async retailers(search = "", audience: LoyaltyAudience | null = "retailer"): Promise<DealerRetailer[]> {
+    const { data } = await apiClient.get("/dealer/retailers", { params: { page: 1, page_size: 50, search, include_metrics: false, audience: audience ?? undefined } });
     const rows = Array.isArray(data?.data) ? data.data : [];
-    return rows.map((x: any): DealerRetailer => ({ id: n(x.id), code: String(x.code ?? ""), name: String(x.name ?? ""), ownerName: String(x.owner_name ?? x.ownerName ?? ""), shopName: String(x.shop_name ?? x.shopName ?? x.name ?? ""), mobile: String(x.mobile ?? "") }));
+    return rows.map((x: any): DealerRetailer => ({ id: n(x.id), code: String(x.code ?? ""), name: String(x.name ?? ""), ownerName: String(x.owner_name ?? x.ownerName ?? ""), shopName: String(x.shop_name ?? x.shopName ?? x.name ?? ""), mobile: String(x.mobile ?? ""), audience: x.customer_type === "influencer" ? "influencer" : "retailer" }));
   },
   async schemes(retailerId: number, invoiceDate: string): Promise<DealerScheme[]> {
     const { data } = await apiClient.get("/dealer/invoice-schemes", { params: { retailer_id: retailerId, invoice_date: invoiceDate } });
@@ -130,8 +132,8 @@ export const dealerInvoiceApi = {
       })),
     };
   },
-  async list(page = 1, search = "", status = ""): Promise<DealerInvoiceList> {
-    const { data } = await apiClient.get("/dealer/invoices", { params: { page, page_size: 20, search, status: status === "all" ? "" : status } });
+  async list(page = 1, search = "", status = "", audience: LoyaltyAudience = "retailer"): Promise<DealerInvoiceList> {
+    const { data } = await apiClient.get("/dealer/invoices", { params: { page, page_size: 20, search, status: status === "all" ? "" : status, audience } });
     const rows = Array.isArray(data?.items) ? data.items : [];
     return {
       items: rows.map(normalizeItem), total: n(data?.pagination?.total), page: n(data?.pagination?.page) || 1, pageSize: n(data?.pagination?.page_size) || 20,

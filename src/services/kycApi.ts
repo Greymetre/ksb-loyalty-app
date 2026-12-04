@@ -51,6 +51,8 @@ export type KycDetails = {
   documents: KycDocument[];
   // Not a KYC document: shown and replaced here, never reviewed.
   shopImageUrl: string;
+  /** An influencer has a workplace photo, not a shop photo. */
+  isInfluencer: boolean;
 };
 
 export type KycUpdatePayload = KycDetails & {
@@ -68,7 +70,8 @@ const emptyKyc: KycDetails = {
   ifscCode: "",
   accountHolderName: "",
   documents: [],
-  shopImageUrl: ""
+  shopImageUrl: "",
+  isInfluencer: false
 };
 
 const sourceOf = (raw: any) => raw?.data?.kyc || raw?.data || raw?.kyc || raw || {};
@@ -190,6 +193,7 @@ const normalizeKyc = (raw: any): KycDetails => {
         ""
     ),
     shopImageUrl: absoluteUrl(source.shop_image?.url ?? (typeof source.shop_image === "string" ? source.shop_image : "")),
+    isInfluencer: String(source.customer_type ?? "").toLowerCase() === "influencer",
     documents: [
       normalizeDoc("gst", gstDoc || source.gst || source.gst_document, gstNumber),
       normalizeDoc("pan", panDoc || source.pan || source.pan_document, panNumber),

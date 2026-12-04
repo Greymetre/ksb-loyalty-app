@@ -1,4 +1,5 @@
 import { apiClient } from "@/services/apiClient";
+import type { LoyaltyAudience } from "@/components/common/AudienceTabs";
 
 export type DealerSchemeStatus = "live" | "expired" | "upcoming";
 
@@ -15,6 +16,8 @@ export type DealerScheme = {
   isLive: boolean;
   daysRemaining: number;
   areaScope: string;
+  /** Who the scheme is for: "Retailer" or "Influencer". */
+  customerType: string;
   /** The scheme brochure the CRM uploaded, if there is one. */
   brochurePath: string;
   /** A couple of lines from the scheme creator, shown under the dates. */
@@ -32,8 +35,8 @@ const toStatus = (value: unknown): DealerSchemeStatus => {
 };
 
 export const dealerSchemeApi = {
-  async list(): Promise<DealerScheme[]> {
-    const { data } = await apiClient.get("/dealer/schemes");
+  async list(audience: LoyaltyAudience = "retailer"): Promise<DealerScheme[]> {
+    const { data } = await apiClient.get("/dealer/schemes", { params: { audience } });
     const rows = Array.isArray(data?.data) ? data.data : [];
     return rows.map((row: any): DealerScheme => {
       const status = toStatus(row?.status);
@@ -50,6 +53,7 @@ export const dealerSchemeApi = {
         isLive: Boolean(row?.is_live ?? row?.isLive ?? status === "live"),
         daysRemaining: numberOr(row?.days_remaining ?? row?.daysRemaining),
         areaScope: String(row?.area_scope ?? row?.areaScope ?? "All"),
+        customerType: String(row?.customer_type ?? row?.customerType ?? ""),
         brochurePath: String(row?.brochure_path ?? row?.brochurePath ?? ""),
         note: String(row?.scheme_note ?? row?.schemeNote ?? ""),
       };
@@ -132,6 +136,7 @@ export const dealerSchemeDetailApi = {
       isLive: Boolean(row?.is_live),
       daysRemaining: numberOr(row?.days_remaining),
       areaScope: String(row?.area_scope ?? "All"),
+      customerType: String(row?.customer_type ?? ""),
       brochurePath: String(row?.brochure_path ?? row?.brochurePath ?? ""),
       note: String(row?.scheme_note ?? row?.schemeNote ?? ""),
       description: String(row?.scheme_description ?? ""),
