@@ -138,14 +138,20 @@ function Summary({ label, value }: { label: string; value: number }) {
 }
 
 function RetailerCard({ item, onOpen }: { item: DealerRetailerListItem; onOpen: () => void }) {
-  const initials = item.ownerName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "R";
+  // Firm (shop) name is the card title; the contact person (owner) sits under it in smaller text.
+  // When a retailer has no separate firm name the owner name is the title and is not repeated.
+  const firmName = item.shopName.trim();
+  const ownerName = item.ownerName.trim();
+  const title = firmName || ownerName;
+  const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "R";
   const verified = item.kycStage === "approved";
   const stage = kycStageInfo(item.kycStage);
-  const meta = [item.shopName, item.beatName].filter(Boolean).join(" · ");
+  const contact = firmName && ownerName && ownerName.toLowerCase() !== firmName.toLowerCase() ? ownerName : "";
+  const meta = [contact, item.beatName].filter(Boolean).join(" · ");
   return <Pressable onPress={onOpen} style={({ pressed }) => [s.card, pressed && s.cardPressed]}>
     <View style={s.avatar}><Text style={s.avatarText}>{initials}</Text></View>
     <View style={s.cardBody}>
-      <Text style={s.owner} numberOfLines={1}>{item.ownerName}</Text>
+      <Text style={s.owner} numberOfLines={1}>{title}</Text>
       <Text style={s.meta} numberOfLines={1}>{meta || item.code || item.mobile}</Text>
       {item.code ? <Text style={s.code} numberOfLines={1}>{item.code}{item.mobile ? ` · ${item.mobile}` : ""}</Text> : null}
       <Text style={s.openKyc}>{verified ? "View KYC" : "Complete KYC"} →</Text>
@@ -176,6 +182,6 @@ const s = StyleSheet.create({
   chipCountText: { fontFamily: jakarta.extraBold, color: colors.muted, fontSize: 10 },
   chipCountTextActive: { color: "#fff" },
   list: { paddingTop: 16, paddingBottom: 135 }, cards: { gap: 12 }, loading: { padding: 30, alignItems: "center" }, loadingText: { fontFamily: jakarta.medium, color: colors.muted, marginTop: 8 }, empty: { padding: 35, alignItems: "center", backgroundColor: "#fff", borderRadius: 22 }, emptyIcon: { fontSize: 30 }, emptyTitle: { fontFamily: jakarta.bold, color: colors.navy, marginTop: 8 }, emptyText: { fontFamily: jakarta.medium, color: colors.muted, fontSize: 11, marginTop: 5 },
-  card: { minHeight: 102, flexDirection: "row", alignItems: "center", backgroundColor: "#fff", borderRadius: 21, borderWidth: 1, borderColor: colors.border, padding: 15 }, avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: "#eaf3ff", alignItems: "center", justifyContent: "center" }, avatarText: { fontFamily: jakarta.extraBold, color: colors.primary, fontSize: 16 }, cardBody: { flex: 1, minWidth: 0, marginLeft: 12 }, owner: { fontFamily: jakarta.extraBold, color: colors.navy, fontSize: 14 }, meta: { fontFamily: jakarta.semiBold, color: colors.muted, fontSize: 11, marginTop: 3 }, code: { fontFamily: jakarta.medium, color: "#98a6ba", fontSize: 9, marginTop: 4 }, openKyc: { fontFamily: jakarta.extraBold, color: colors.primary, fontSize: 10, marginTop: 6 }, cardPressed: { opacity: .75 }, cardRight: { alignItems: "flex-end", marginLeft: 8 }, badge: { borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5 }, badgeText: { fontFamily: jakarta.bold, fontSize: 9 }, verifiedBg: { backgroundColor: "#e5f8ee" }, verified: { color: "#13875a" }, pendingBg: { backgroundColor: "#fff2da" }, pending: { color: "#a96810" }, points: { fontFamily: jakarta.extraBold, color: colors.primary, fontSize: 12, marginTop: 7 },
+  card: { minHeight: 102, flexDirection: "row", alignItems: "center", backgroundColor: "#fff", borderRadius: 21, borderWidth: 1, borderColor: colors.border, padding: 15 }, avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: "#eaf3ff", alignItems: "center", justifyContent: "center" }, avatarText: { fontFamily: jakarta.extraBold, color: colors.primary, fontSize: 16 }, cardBody: { flex: 1, minWidth: 0, marginLeft: 12 }, owner: { fontFamily: jakarta.extraBold, color: colors.navy, fontSize: 15 }, meta: { fontFamily: jakarta.semiBold, color: colors.muted, fontSize: 11, marginTop: 3 }, code: { fontFamily: jakarta.medium, color: "#98a6ba", fontSize: 9, marginTop: 4 }, openKyc: { fontFamily: jakarta.extraBold, color: colors.primary, fontSize: 10, marginTop: 6 }, cardPressed: { opacity: .75 }, cardRight: { alignItems: "flex-end", marginLeft: 8 }, badge: { borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5 }, badgeText: { fontFamily: jakarta.bold, fontSize: 9 }, verifiedBg: { backgroundColor: "#e5f8ee" }, verified: { color: "#13875a" }, pendingBg: { backgroundColor: "#fff2da" }, pending: { color: "#a96810" }, points: { fontFamily: jakarta.extraBold, color: colors.primary, fontSize: 12, marginTop: 7 },
   more: { height: 48, borderRadius: 16, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", marginTop: 4 }, moreText: { fontFamily: jakarta.bold, color: "#fff", fontSize: 12 },
 });
