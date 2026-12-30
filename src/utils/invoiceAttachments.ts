@@ -1,7 +1,8 @@
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
+import type { ImageManipulatorContext, ImageRef } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
 /**
@@ -53,17 +54,27 @@ export async function compressInvoiceAsset(asset: InvoiceAsset): Promise<Invoice
 
   // Step the width and the JPEG quality down together; the first pass that fits wins, so
   // a barely-oversized photo stays close to its original quality.
+  // Each pass decodes the whole photo into native memory. Those bitmaps are only freed when
+  // released, so every pass releases its own at once; left to the garbage collector, a few
+  // large photos in a row were enough for the phone to close the app for lack of memory.
   for (const [width, compress] of [[2560, 0.8], [2048, 0.7], [1600, 0.6], [1280, 0.5], [1024, 0.4]] as const) {
+    let context: ImageManipulatorContext | null = null;
+    let image: ImageRef | null = null;
     try {
-      const context = ImageManipulator.ImageManipulator.manipulate(asset.uri).resize({ width });
-      const image = await context.renderAsync();
+      context = ImageManipulator.ImageManipulator.manipulate(asset.uri).resize({ width });
+      image = await context.renderAsync();
       const result = await image.saveAsync({ compress, format: ImageManipulator.SaveFormat.JPEG });
       const size = await fileSize(result.uri);
       if (size > 0 && size <= MAX_INVOICE_IMAGE_BYTES) {
         return { uri: result.uri, name: asset.name.replace(/\.[^.]+$/, "") + ".jpg", type: "image/jpeg", size };
       }
+      // Too big still: this pass's file is not used, so it does not stay in the cache either.
+      void FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(() => undefined);
     } catch {
       // A pass can fail on an odd encoding; the next, smaller one usually succeeds.
+    } finally {
+      try { image?.release(); } catch { /* already released */ }
+      try { context?.release(); } catch { /* already released */ }
     }
   }
 
@@ -114,6 +125,28 @@ export async function pickInvoiceAssets(
     type: file.mimeType || "image/jpeg",
     size: file.fileSize || 0,
   }));
+}
+
+/**
+ * Android only. While the camera or gallery is open, a phone short of memory may close
+ * the app behind it; the app then starts afresh and the picked photo would be lost.
+ * Android keeps that photo for us - this hands it back, once, the next time the invoice
+ * screen opens. Always empty on iOS.
+ */
+export async function recoverPendingInvoiceAssets(): Promise<InvoiceAsset[]> {
+  if (Platform.OS !== "android") return [];
+  try {
+    const pending = await ImagePicker.getPendingResultAsync();
+    if (!pending || !("assets" in pending) || pending.canceled || !pending.assets?.length) return [];
+    return pending.assets.slice(0, MAX_INVOICE_ATTACHMENTS).map((file, index) => ({
+      uri: file.uri,
+      name: file.fileName || `invoice-${Date.now()}-${index}.jpg`,
+      type: file.mimeType || "image/jpeg",
+      size: file.fileSize || 0,
+    }));
+  } catch {
+    return [];
+  }
 }
 
 /** The three-way source sheet the invoice screen shows. */

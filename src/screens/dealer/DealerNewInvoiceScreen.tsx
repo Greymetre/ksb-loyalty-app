@@ -12,6 +12,7 @@ import {
   compressInvoiceAsset,
   isPdfAttachment,
   pickInvoiceAssets,
+  recoverPendingInvoiceAssets,
 } from "../../utils/invoiceAttachments";
 import { showToast } from "../../services/toast";
 import { jakarta } from "../../styles/appStyles";
@@ -129,6 +130,26 @@ export default function DealerNewInvoiceScreen({ onBack, onCreated, invoice: ini
     }
   };
   const chooseAttachment = () => chooseAttachmentSource(addAttachments);
+  // Android may have closed the app while the camera was open; bring back the photo it kept.
+  useEffect(() => {
+    let active = true;
+    recoverPendingInvoiceAssets().then(async files => {
+      if (!files.length) return;
+      let recovered = 0;
+      for (const file of files) {
+        try {
+          const ready = await compressInvoiceAsset(file);
+          if (!active) return;
+          setAssets(old => (old.length + saved.length >= MAX_INVOICE_ATTACHMENTS ? old : [...old, ready]));
+          recovered += 1;
+        } catch { /* a file that cannot be used is skipped */ }
+      }
+      if (active && recovered) showToast(recovered === 1 ? "Your last photo has been added back. Please fill in the invoice details again." : `${recovered} photos have been added back. Please fill in the invoice details again.`, "success");
+    });
+    return () => { active = false; };
+    // Once, when the screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const removeStaged = (index: number) => setAssets(old => old.filter((_, position) => position !== index));
   const removeSaved = (file: DealerInvoiceAttachment) => {
     setSaved(old => old.filter(item => item !== file));
@@ -151,7 +172,7 @@ export default function DealerNewInvoiceScreen({ onBack, onCreated, invoice: ini
       const payload = { retailerId: retailer.id, schemeId: scheme.id, invoiceNumber: invoiceNumber.trim(), invoiceDate, amount: isQuantityScheme ? 0 : Number(amount), items };
       if (editing && initialInvoice) await dealerInvoiceApi.update(initialInvoice.id, { ...payload, attachments: assets, removedAttachmentIds: removedIds });
       else await dealerInvoiceApi.create({ ...payload, attachments: assets });
-      showToast(editing ? "Invoice updated successfully." : "Invoice successfully submit ho gaya.", "success"); onCreated();
+      showToast(editing ? "Invoice updated successfully." : "Invoice submitted successfully.", "success"); onCreated();
     } catch {} finally { setSaving(false); }
   };
   return <View style={s.root}><View style={s.header}><Pressable onPress={onBack} style={s.back}><Text style={s.backText}>←</Text></Pressable><Text style={s.title}>{editing ? "Edit invoice" : "New invoice"}</Text><View style={s.back} /></View>
